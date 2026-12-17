@@ -1,4 +1,4 @@
-# Change Log v1
+# Change Log v1.x.x
 This page will be updated with changes to RenameIt upon each new release.
 
 ## v1.0.9

@@ -6,6 +6,7 @@ import fs from 'fs-extra';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { stringToRegex } from './utils';
+import { glob } from 'node:fs/promises';
 
 export * from './renameitoptions';
 
@@ -54,14 +55,8 @@ export default class RenameIt
       this._options.quiet = false;
       this._options.verbose = true;
     }
-    // update options for no parts given
-    if (!this._options.suffix && !this._options.name)
-    {
-      this._options.suffix = true;
-      this._options.name = true;
-    }
     // update the regular expression
-    if (this._options.regex) this._regex = stringToRegex(this._options.regex.toString());
+    if (this._options.match) this._regex = stringToRegex(this._options.match.toString());
     else this._regex = undefined;
 
     // enable/disable console colors
@@ -72,85 +67,39 @@ export default class RenameIt
   /**
    * Performs the renaming with the current {@link RenameItOptions}
    */
-  public rename()
+  public async rename()
   {
-    if (!fs.existsSync(this.options.path))
-    {
-      console.error(
-        '%s The given path does not exist [%s]',
-        colors.red('Error:'),
-        colors.yellow(path.resolve(this.options.path))
-      );
-      process.exit(1);
-    }
-    this.renamePath(this.options.path);
+    for await (const entry of glob(this.options.paths, { exclude: this.options.exclude, withFileTypes: true }))
+      if (entry.isFile()) 
+        this.renameFile(path.join(entry.parentPath, entry.name).replaceAll('\\', '/'));
   }
   /**
    * Static version of {@link rename}
    */
-  public static renameIt(options?:RenameItOptions)
+  public static async renameIt(options?:RenameItOptions)
   {
-    new RenameIt(options).rename();
+    await new RenameIt(options).rename();
   }
 
-  /**
-   * Checks for a file or directory and calls the correct method
-   * @param path the path to rename
-   */
-  private renamePath(path:string)
-  {
-    const stat = fs.lstatSync(path);
-    if (stat.isFile()) this.renameFile(path);
-    else if (stat.isDirectory()) this.traverseDirectory(path);
-  }
-  /**
-   * Walks through the given directory for files
-   * @param dir the directory to traverse
-   */
-  private traverseDirectory(dir:string)
-  {
-    const files = fs.readdirSync(dir, {withFileTypes: true});
-    for(const file of files)
-    {
-      const full = path.join(file.parentPath, file.name);
-      if (file.isFile()) this.renameFile(full);
-      else if (file.isDirectory() && this.options.recurse) this.traverseDirectory(full);
-    }
-  }
   /**
    * Renames the given file based on the given options
    * @param file the path to the file
    */
   private renameFile(file:string)
   {
-    // skip if no match
-    if (this._regex)
-    {
-      const match = file.match(this._regex);
-      if ((!match && !this.options.exclude) || (match && this.options.exclude)) return;
-    }
-
     const parts = path.parse(file);
-    // handle the file name
-    let newName = parts.name;
-    // handle the name
-    if (this.options.name)
-    {
-      if (this.options.lower) newName = parts.name.toLowerCase();
-      else if (this.options.upper) newName = parts.name.toUpperCase();
-    }
+    // holds the new file name
+    let newName = parts.base;
 
+    // the entire name is to be modified
+    if (this.options.suffix == this.options.name) newName = this.modify(newName);
+    // handle the name
+    else if (this.options.name) newName = this.modify(parts.name) + parts.ext;
     // handle the extension
-    if (this.options.suffix)
-    {
-      if (this.options.lower) newName += parts.ext.toLowerCase();
-      else if (this.options.upper) newName += parts.ext.toUpperCase();
-      else newName += parts.ext;
-    }
-    else newName += parts.ext;
+    else if (this.options.suffix) newName = parts.name + this.modify(parts.ext);
 
     // set to full path
-    newName = path.join(parts.dir, newName);
+    newName = path.join(parts.dir, newName).replaceAll('\\', '/');
 
     // check for a difference
     const diff = newName != file;
@@ -179,5 +128,18 @@ export default class RenameIt
       }
       else fs.renameSync(file, newName);
     }
+  }
+
+  private modify(file:string):string
+  {
+    // check for a match
+    if (this._regex && this.options.replace !== undefined)
+    {
+      if (this._regex.global) return file.replaceAll(this._regex, this.options.replace);
+      return file.replace(this._regex, this.options.replace);
+    }
+    else if (this.options.lower) return file.toLowerCase();
+    else if (this.options.upper) return file.toUpperCase();
+    return file;
   }
 }
