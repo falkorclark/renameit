@@ -12,18 +12,15 @@ interface Options extends RenameItOptions
   tests: string[],
 }
 
-type TestFunc = (options:Options) => void;
+type TestFunc = (options:Options) => Promise<void>;
 
 async function main()
 {
   const tests:Record<string, TestFunc> = {
-    s2u: suffixToUpper,
-    s2ur: (args) => suffixToUpper({...args, recurse: true}),
-    n2u: nameToUpper,
-    n2ur: (args) => nameToUpper({...args, recurse: true}),
-    f2u: fullToUpper,
-    f2ur: (args) => fullToUpper({...args, recurse: true}),
-    regex: regexToUpper,
+    suffixToUpper: suffixToUpper,
+    nameToUpper: nameToUpper,
+    fullToUpper: fullToUpper,
+    regexReplace: regexReplace,
   };
 
   const args = yargs(hideBin(process.argv))
@@ -50,12 +47,16 @@ async function main()
   try
   {
     args.dryRun = true;
-    args.path = './src';
+    args.paths = ['./src/**/*.ts'];
 
     for (const test of args.tests)
     {
       console.group(colors.magenta('Testing:'), test);
-      tests[test](args);
+      await tests[test](args);
+      console.groupEnd();
+      // same test but with git enabled
+      console.group(colors.magenta('Testing:'), test + ' (with --git)');
+      await tests[test]({...args, git: true});
       console.groupEnd();
     }
   }
@@ -70,36 +71,36 @@ async function main()
  * Tests upper suffix in src
  * @param args the cli arguments
  */
-function suffixToUpper(args:Options)
+async function suffixToUpper(args:Options)
 {
-  RenameIt.renameIt({...args, upper: true, suffix: true});
+  await RenameIt.renameIt({...args, upper: true, suffix: true});
 }
 
 /**
  * Tests upper name in src
  * @param args the cli arguments
  */
-function nameToUpper(args:Options)
+async function nameToUpper(args:Options)
 {
-  RenameIt.renameIt({...args, upper: true, name: true});
+  await RenameIt.renameIt({...args, upper: true, name: true});
 }
 
 /**
  * Tests upper name in src
  * @param args the cli arguments
  */
-function fullToUpper(args:Options)
+async function fullToUpper(args:Options)
 {
-  RenameIt.renameIt({...args, upper: true});
+  await RenameIt.renameIt({...args, upper: true});
 }
 
 /**
- * Tests upper name in src with regex
+ * Replaces all .ts extensions with .js in src
  * @param args the cli arguments
  */
-function regexToUpper(args:Options)
+async function regexReplace(args:Options)
 {
-  RenameIt.renameIt({...args, upper: true, recurse: true, regex: /d\.ts/});
+  await RenameIt.renameIt({...args, match: /\.ts/, replace: '.js'});
 }
 
 main();

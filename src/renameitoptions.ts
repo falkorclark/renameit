@@ -5,37 +5,37 @@
 export interface RenameItOptions
 {
   /**
-   * the file path to rename or a directory path to rename all files within
+   * files or glob patterns to rename
    */
-  path:string,
+  paths:string[],
   /**
-   * if true, only the name will be modified
+   * files or glob patterns to exclude
    */
-  name?:boolean,
+  exclude:string[],
   /**
-   * if true, only the suffix will be modified
+   * regular expression or string to find in the file name
+   */
+  match?:string|RegExp,
+  /**
+   * regular expression or string to replace the match with
+   */
+  replace?:string,
+  /**
+   * if true, matches will be done on the suffix only
    */
   suffix?:boolean,
   /**
-   * if true, all characters will be converted to lower-case
+   * if true, matches will be done on the basename only
+   */
+  name?:boolean,
+  /**
+   * if true, matches will be converted to lower-case
    */
   lower?:boolean,
   /**
-   * if true, all characters will be converted to upper-case
+   * if true, matches will be converted to upper-case
    */
   upper?:boolean,
-  /**
-   * Regular expression pattern to use for matching files and folders.
-   */
-  regex?:string|RegExp,
-  /**
-   * When combined with --regex causes it to be an exclusion rule
-   */
-  exclude?:boolean,
-  /**
-   * if true, directories will be recursed
-   */
-  recurse?:boolean,
   /**
    * if true, performs rename using git command
    */
@@ -66,14 +66,14 @@ export interface RenameItOptions
  * Default options and their values
  */
 export const DefaultOptions:Required<RenameItOptions> = {
-  path: '.',
-  name: false,
+  paths: [],
+  exclude: [],
+  match: '',
+  replace: '',
   suffix: false,
+  name: false,
   lower: false,
   upper: false,
-  regex: '',
-  exclude: false,
-  recurse: false,
   git: false,
   color: true,
   verbose: false,
